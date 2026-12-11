@@ -18,6 +18,7 @@ final class WebMcpAction extends StatefulWidget {
     required this.name,
     required this.description,
     Map<String, Object?> inputSchema = const <String, Object?>{},
+    Map<String, Object?>? outputSchema,
     this.annotations = const WebMcpToolAnnotations(),
     this.title,
     List<String>? exposedTo,
@@ -28,6 +29,9 @@ final class WebMcpAction extends StatefulWidget {
   }) : inputSchema = UnmodifiableMapView<String, Object?>(
          Map<String, Object?>.of(inputSchema),
        ),
+       outputSchema = outputSchema == null
+           ? null
+           : Map<String, Object?>.unmodifiable(outputSchema),
        exposedTo = exposedTo == null
            ? null
            : List<String>.unmodifiable(exposedTo),
@@ -56,6 +60,9 @@ final class WebMcpAction extends StatefulWidget {
 
   /// The JSON-schema-like input description.
   final Map<String, Object?> inputSchema;
+
+  /// Optional output schema with a shallow snapshot captured at construction.
+  final Map<String, Object?>? outputSchema;
 
   /// Optional browser-agent hints captured at the first mount.
   final WebMcpToolAnnotations annotations;
@@ -117,6 +124,7 @@ final class _WebMcpActionState extends State<WebMcpAction> {
         description: widget.description,
         fields: fields,
         inputSchema: widget.inputSchema,
+        outputSchema: widget.outputSchema,
         annotations: widget.annotations,
         title: widget.title,
         exposedTo: widget.exposedTo,
@@ -127,6 +135,7 @@ final class _WebMcpActionState extends State<WebMcpAction> {
         name: widget.name,
         description: widget.description,
         inputSchema: widget.inputSchema,
+        outputSchema: widget.outputSchema,
         annotations: widget.annotations,
         title: widget.title,
         exposedTo: widget.exposedTo,

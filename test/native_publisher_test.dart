@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:webmcp_flutter/src/transport/native_publisher_readiness.dart';
 import 'package:webmcp_flutter/webmcp_flutter.dart';
 
 WebMcpTool _tool(
@@ -106,6 +107,31 @@ final class _FakeBoundary implements WebMcpNativeBoundary {
       executionSignal: executionSignal,
     ),
   );
+}
+
+final class _ReadinessBoundary extends _FakeBoundary
+    implements NativePublisherReadiness {
+  final List<Future<void>> announcements = <Future<void>>[];
+  final Set<int> settledAnnouncements = <int>{};
+  final List<String> startedRegistrations = <String>[];
+  final Map<String, Future<void>> registrationGates = <String, Future<void>>{};
+
+  @override
+  void waitForToolsUntil(Future<void> publication) {
+    final int index = announcements.length;
+    announcements.add(publication);
+    unawaited(publication.then((_) => settledAnnouncements.add(index)));
+  }
+
+  @override
+  Future<WebMcpNativeRegistration> registerTool(
+    WebMcpTool tool,
+    WebMcpNativeInvocationHandler invoke,
+  ) async {
+    startedRegistrations.add(tool.name);
+    await registrationGates[tool.name];
+    return super.registerTool(tool, invoke);
+  }
 }
 
 final class _FakeSignal implements WebMcpExecutionSignal {
@@ -215,6 +241,115 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(boundary.registrations, isEmpty);
     expect(publisher.status.publishedToolCount, 0);
+  });
+
+  test(
+    'readiness follows finite snapshot, addition and removal tails',
+    () async {
+      final _ReadinessBoundary readiness = _ReadinessBoundary();
+      webMcpNativeBoundaryFactory = () => readiness;
+      final WebMcp registry = WebMcp.instance;
+      final WebMcpNativePublisher publisher = WebMcpNativePublisher();
+      final Completer<void> snapshotGate = Completer<void>();
+      final Completer<void> liveGate = Completer<void>();
+      final Completer<Object?> executionGate = Completer<Object?>();
+      addTearDown(() async {
+        for (final gate in <Completer<void>>[snapshotGate, liveGate]) {
+          if (!gate.isCompleted) {
+            gate.complete();
+          }
+        }
+        if (!executionGate.isCompleted) {
+          executionGate.complete();
+        }
+        await publisher.detach();
+      });
+      readiness.registrationGates['snapshot.second'] = snapshotGate.future;
+      readiness.registrationGates['live'] = liveGate.future;
+      registry.registerTool(_tool('snapshot.second'));
+      registry.registerTool(
+        _tool('snapshot.first', handler: (_) => executionGate.future),
+      );
+
+      final Future<WebMcpNativePublisherStatus> attach = publisher.attach();
+      expect(readiness.announcements, hasLength(1));
+      expect(readiness.startedRegistrations, isEmpty);
+      await Future<void>.delayed(Duration.zero);
+      expect(readiness.startedRegistrations, <String>[
+        'snapshot.first',
+        'snapshot.second',
+      ]);
+      expect(readiness.settledAnnouncements, isEmpty);
+
+      final _FakeRegistration original =
+          readiness.registrations['snapshot.first']!;
+      final Future<String> invocation = readiness.invoke(
+        'snapshot.first',
+        <String, Object?>{},
+      );
+      registry.registerTool(_tool('live'));
+      expect(registry.unregisterTool('snapshot.first'), isTrue);
+      expect(readiness.announcements, hasLength(3));
+      expect(readiness.startedRegistrations, hasLength(2));
+      expect(original.aborted, isFalse);
+
+      snapshotGate.complete();
+      expect((await attach).publishedToolCount, 2);
+      await Future<void>.delayed(Duration.zero);
+      expect(readiness.startedRegistrations.last, 'live');
+      expect(readiness.settledAnnouncements, <int>{0});
+      expect(original.aborted, isFalse);
+      expect(publisher.status.outstandingExecutionCount, 1);
+
+      liveGate.complete();
+      await readiness.announcements[2];
+      expect(readiness.settledAnnouncements, <int>{0, 1, 2});
+      expect(original.aborted, isTrue);
+      expect(readiness.registrations.keys, <String>{'snapshot.second', 'live'});
+      expect(publisher.status.outstandingExecutionCount, 1);
+      executionGate.complete('result');
+      expect(jsonDecode(await invocation), 'result');
+    },
+  );
+
+  test('failed registration releases readiness and later work runs', () async {
+    final _ReadinessBoundary readiness = _ReadinessBoundary();
+    webMcpNativeBoundaryFactory = () => readiness;
+    final WebMcp registry = WebMcp.instance;
+    final WebMcpNativePublisher publisher = WebMcpNativePublisher();
+    final Completer<void> failedGate = Completer<void>();
+    final Completer<void> nextGate = Completer<void>();
+    addTearDown(() async {
+      for (final gate in <Completer<void>>[failedGate, nextGate]) {
+        if (!gate.isCompleted) {
+          gate.complete();
+        }
+      }
+      await publisher.detach();
+    });
+    readiness.registrationGates['failed'] = failedGate.future;
+    readiness.registrationGates['next'] = nextGate.future;
+    await publisher.attach();
+    expect(readiness.announcements, isEmpty);
+
+    registry.registerTool(_tool('failed'));
+    registry.registerTool(_tool('next'));
+    expect(readiness.announcements, hasLength(2));
+    await Future<void>.delayed(Duration.zero);
+    expect(readiness.startedRegistrations, <String>['failed']);
+    expect(readiness.settledAnnouncements, isEmpty);
+
+    failedGate.completeError(StateError('Registration rejected'));
+    await readiness.announcements[0];
+    await Future<void>.delayed(Duration.zero);
+    expect(readiness.settledAnnouncements, <int>{0});
+    expect(readiness.startedRegistrations, <String>['failed', 'next']);
+    expect(publisher.status.skippedToolCount, 1);
+
+    nextGate.complete();
+    await readiness.announcements[1];
+    expect(readiness.settledAnnouncements, <int>{0, 1});
+    expect(readiness.registrations.keys, <String>{'next'});
   });
 
   test('browser failure leaves the local tool registered and usable', () async {

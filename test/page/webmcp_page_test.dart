@@ -1156,6 +1156,65 @@ void main() {
     );
   });
 
+  for (final bool callHandler in <bool>[false, true]) {
+    testWidgets(
+      'page wrapper copies output schema with callHandler=$callHandler',
+      (WidgetTester tester) async {
+        final _Harness harness = _Harness();
+        final Map<String, Object?> nested = <String, Object?>{
+          'type': 'integer',
+        };
+        final Map<String, Object?> schema = <String, Object?>{
+          'type': 'array',
+          'items': nested,
+        };
+        final Map<String, Object?> empty = <String, Object?>{};
+
+        _ToolSource source(String name, Map<String, Object?>? outputSchema) {
+          return _ToolSource(
+            WebMcpTool(
+              name: name,
+              description: 'Page output schema fixture',
+              outputSchema: outputSchema,
+              handler: callHandler ? null : (Map<String, Object?> args) => 1,
+              callHandler: callHandler ? (WebMcpToolCall call) => 1 : null,
+            ),
+          );
+        }
+
+        final List<WebMcpToolSource> sources = <WebMcpToolSource>[
+          source('domain.output', schema),
+          source('domain.empty', empty),
+          source('domain.omitted', null),
+        ];
+        schema.clear();
+        empty['type'] = 'number';
+        await harness.pump(
+          tester,
+          WebMcpPage(
+            pageId: 'output-schema',
+            sources: sources,
+            child: const Text('output-schema'),
+          ),
+        );
+        final Map<String, Map<String, Object?>?> registered = {
+          for (final WebMcpTool tool in WebMcp.instance.tools)
+            if (tool.name.startsWith('domain.')) tool.name: tool.outputSchema,
+        };
+        expect(registered, <String, Map<String, Object?>?>{
+          'domain.output': <String, Object?>{'type': 'array', 'items': nested},
+          'domain.empty': <String, Object?>{},
+          'domain.omitted': null,
+        });
+        expect(registered['domain.output']!['items'], same(nested));
+        expect(
+          () => registered['domain.output']!.clear(),
+          throwsUnsupportedError,
+        );
+      },
+    );
+  }
+
   testWidgets('disposing a page removes owned endpoints and remounts fresh', (
     WidgetTester tester,
   ) async {

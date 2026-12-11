@@ -4,6 +4,7 @@ import 'transport/transport_selector.dart';
 import 'transport/webmcp_transport.dart';
 import 'webmcp_exceptions.dart';
 import 'webmcp_tool.dart';
+import 'webmcp_tool_name.dart';
 import 'webmcp_tool_source.dart';
 
 /// Observes successful mutations of a [WebMcp] registry.
@@ -125,8 +126,6 @@ final class WebMcp {
   /// Returns the process-wide registry.
   static WebMcp get instance => _instance;
 
-  static final RegExp _validName = RegExp(r'^[A-Za-z0-9_.-]{1,128}$');
-
   final Map<String, WebMcpTool> _tools = <String, WebMcpTool>{};
   final Map<int, WebMcpRegistryObserver> _observers =
       <int, WebMcpRegistryObserver>{};
@@ -156,7 +155,7 @@ final class WebMcp {
 
   /// Registers [tool], rejecting invalid or duplicate names.
   void registerTool(WebMcpTool tool) {
-    if (!_validName.hasMatch(tool.name)) {
+    if (!isValidWebMcpToolName(tool.name)) {
       throw WebMcpInvalidToolNameException(tool.name);
     }
     if (_tools.containsKey(tool.name)) {

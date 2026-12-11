@@ -921,6 +921,50 @@ void main() {
     expect(identical(tool.inputSchema['properties'], nested), isTrue);
   });
 
+  for (final bool decoded in <bool>[false, true]) {
+    test('output schema is a shallow snapshot with decoded=$decoded', () async {
+      const String name = 'output.schema';
+      final Map<String, Object?> nested = <String, Object?>{'type': 'string'};
+      final Map<String, Object?> schema = <String, Object?>{
+        'type': 'array',
+        'items': nested,
+      };
+      final Object result = Object();
+      WebMcpTool buildTool(Map<String, Object?>? outputSchema) {
+        return decoded
+            ? WebMcpTool.withDecodedArguments(
+                name: name,
+                description: 'Decoded schema fixture',
+                fields: const <WebMcpInputField>[],
+                outputSchema: outputSchema,
+                callHandler: (WebMcpToolCall call) => result,
+              )
+            : WebMcpTool(
+                name: name,
+                description: 'Manual schema fixture',
+                outputSchema: outputSchema,
+                handler: (Map<String, Object?> arguments) => result,
+              );
+      }
+
+      final Map<String, Object?> empty = <String, Object?>{};
+      final WebMcpTool emptyTool = buildTool(empty);
+      empty['type'] = 'number';
+      expect(emptyTool.outputSchema, isEmpty);
+      expect(buildTool(null).outputSchema, isNull);
+      final WebMcpTool tool = buildTool(schema);
+      schema.clear();
+      expect(tool.outputSchema, <String, Object?>{
+        'type': 'array',
+        'items': nested,
+      });
+      expect(tool.outputSchema!['items'], same(nested));
+      expect(() => tool.outputSchema!.clear(), throwsUnsupportedError);
+      WebMcp.instance.registerTool(tool);
+      expect(await WebMcp.instance.invokeTool(name, const {}), same(result));
+    });
+  }
+
   test('unregister is idempotent', () {
     WebMcp.instance.registerTool(_tool('temporary'));
     expect(WebMcp.instance.unregisterTool('temporary'), isTrue);

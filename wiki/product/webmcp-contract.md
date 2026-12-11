@@ -3,7 +3,7 @@ id: webmcp-contract
 title: WebMCP product contract
 status: active
 owner: unassigned
-last_verified: 2026-10-02
+last_verified: 2026-12-11
 applies_to: ["lib/**", "example/**", "README.md"]
 summary: Product constraints for manual tools, declared-field decoding, automatic single-view pages, generated domain actions, and experimental native Chrome publication.
 ---
@@ -69,7 +69,7 @@ lifetime. Omitting or unmounting it removes the exposure. The wrapper renders
 the identical child and does not inspect children, discover buttons, or infer
 actions from the widget tree.
 
-The registered descriptor's name, description, input schema, optional declared
+The registered descriptor's name, description, input and output schemas, optional declared
 field list, title, annotations, and origin list are fixed at the initial
 mount. Rebuilding the same action state with new descriptor values does not
 reconcile the registration; unmount and mount a new action to change them. A
@@ -150,8 +150,8 @@ stateful transport owns cleanup of that external state before reset.
 WebMCP is an experimental browser surface and may change. Property detection
 alone is not proof that the native API works.
 
-`WebMcpNativePublisher` additively mirrors the local registry to the
-same-origin native surface. It snapshots existing tools, observes later
+`WebMcpNativePublisher` additively mirrors the local registry to
+`document.modelContext`. It snapshots existing tools, observes later
 registry changes, owns only registrations it created, cleans them through
 registration abort signals, and preserves manual/custom transport behavior.
 Browser input and output are bounded JSON. Handler errors and invalid payloads
@@ -161,11 +161,77 @@ Chrome 152 page conformance establishes registration, discovery, direct
 invocation, cleanup, cancel-before-dispatch, cursor recovery, and navigation
 receipts for JavaScript and Wasm. The native publisher forwards the browser
 execution AbortSignal to an author call handler. The library does not
-terminate or replay that handler. A null title, debugging hint, or origin
-list is omitted from the registration object. An omitted debugging hint is
-not sent as false. Tool-start and tool-cancel events notify listeners and do
-not invoke, abort, or replay a handler. `toolchange` is not application-state
-delivery.
+terminate or replay that handler. A null title or debugging hint is omitted
+from the native definition. An omitted debugging hint is not sent as false.
+`toolchange` is not application-state delivery.
+
+### Origin access
+
+Tools are same-origin by default. The native registration options carry any
+explicit `exposedTo` list alongside the registration lifetime signal. An
+omitted list leaves the option absent. An empty list sends an empty option.
+Both grant no cross-origin access. The public flat registration helper
+continues to expose explicit origin metadata.
+
+For cross-origin iframe tools, the author lists the consumer origin, the
+embedder delegates the `tools` permission to the tool frame (for example,
+`allow="tools"`), and the consumer names the tool's origin in
+`getTools({fromOrigins: [...]})`. The browser enforces access. The
+application still owns authorization for the underlying operation.
+
+### Output schemas
+
+`WebMcpTool`, `WebMcpTool.withDecodedArguments`, and `WebMcpAction` accept an
+optional `outputSchema`. The descriptor owns an unmodifiable shallow copy
+of the outer map. Nested values remain shared. `WebMcpPage` preserves it when
+wrapping domain tools.
+
+When supplied, including `{}`, the schema goes into the native definition and
+the browser callback resolves with a native JavaScript JSON value. This
+conversion follows the same publisher JSON safety, size and depth checks
+and includes sanitized handler and boundary errors. Describe the complete
+set of expected resolved values, including wrapped receipts and safe error
+objects when applicable. Consumers own validation against the schema.
+Omitting the schema preserves the browser callback's encoded JSON text.
+Local invocation keeps returning the original Dart value or exception, and
+the lower-level native invocation handler still returns encoded text.
+
+Direct API probes on Chrome for Testing 159.0.8154.6 and 160.0.8195.19
+returned JSON text for objects and arrays. Strings came back without JSON
+quotes. A string value of `"42"` and the number `42` have the same browser
+text, and an empty string became `Operation succeeded`. Numbers, booleans
+and null were also returned as text. Consumers need to account for this
+browser behavior when interpreting primitive results.
+[Direct browser baseline](../work/0020-webmcp-browser-alignment/research/browser-baseline.md)
+
+### Activity and readiness
+
+The boundary reads `toolactivated` and `toolcancel` on
+`document.modelContext` if it is an event target and advertises the
+corresponding handler. It selects a target independently for each event,
+using legacy `window` events when a context exists without that support.
+Detaching removes each subscription from its original target. Activity
+events report the tool name only. The execution signal handles cancellation
+independently.
+
+A callable `document.modelContext.waitForToolsUntil` receives finite promises
+for the initial nonempty registry snapshot and for queued additions and
+removals. A promise settles after the captured publication work completes or
+fails. Later mutations and in-flight executions do not extend it. A missing
+or throwing hook leaves publication and cleanup available. The publisher
+can signal only after Flutter starts and the browser controls the deadline.
+
+### Browser conformance
+
+With `--enable-features=WebMCP`, the Flutter fixture exercised cross-origin
+exposure and cleanup on Chrome 158.0.8127.108, output schema discovery and
+direct object invocation on Chrome for Testing 159.0.8154.6, and original
+browser handles and readiness wiring on 160.0.8195.19. JavaScript builds ran
+on all three versions. The Wasm fixture also ran on 160.0.8195.19. The
+in-page probe verified eventual discovery, original-handle execution, and
+cleanup. Controlled queue tests establish readiness settlement for the
+covered mutations. Native-agent observation timing remains unverified.
+[Browser alignment verification](../work/0020-webmcp-browser-alignment/04-verification.md)
 
 The integrated release JavaScript fixture additionally completes
 discover-observe-read-act-navigate-receipt-observe-read and rejects the covered

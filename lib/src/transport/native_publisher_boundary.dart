@@ -73,6 +73,7 @@ Map<String, Object?> webMcpNativeRegistrationObject(WebMcpTool tool) {
     'name': tool.name,
     'description': tool.description,
     'inputSchema': tool.inputSchema,
+    if (tool.outputSchema != null) 'outputSchema': tool.outputSchema,
     if (tool.title != null) 'title': tool.title,
     'annotations': <String, Object?>{
       'readOnlyHint': tool.annotations.readOnlyHint,

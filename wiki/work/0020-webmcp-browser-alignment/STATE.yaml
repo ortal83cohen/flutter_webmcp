@@ -1,0 +1,25 @@
+id: "0020-webmcp-browser-alignment"
+title: "Align native publication with current WebMCP browsers"
+route: full
+phase: implement
+round: 0
+verdict: null
+owner_agent: root
+created: "2026-12-11"
+updated: "2026-12-11"
+blockers: []
+followups: []
+decisions:
+  - round: 1
+    verdict: CONDITIONAL
+    action: revise-research
+    reason: "Research F-001: the baseline now records the exact Chrome build, enablement flag, registration code, setup, and captured outputs."
+  - round: 1
+    verdict: CONDITIONAL
+    action: revise-plan
+    reason: "Plan F-001: the implementation reviewer sees the completed public contract and evaluates AC-010 in the same independent review as the code."
+  - round: 1
+    verdict: FAIL
+    action: revise-implementation
+    reason: "Implementation F-001: reject activity events with malformed tool names using the same name validation as the Dart registry. AC-002 is unchanged."
+escalations: []

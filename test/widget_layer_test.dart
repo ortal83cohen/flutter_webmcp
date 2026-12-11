@@ -62,6 +62,56 @@ Widget _host(Widget child) =>
 void main() {
   setUp(WebMcp.instance.reset);
 
+  for (final bool decoded in <bool>[false, true]) {
+    testWidgets('action captures output schema with decoded=$decoded', (
+      WidgetTester tester,
+    ) async {
+      final Map<String, Object?> nested = <String, Object?>{'type': 'boolean'};
+      final Map<String, Object?> schema = <String, Object?>{
+        'type': 'array',
+        'items': nested,
+      };
+      final Map<String, Object?> empty = <String, Object?>{};
+
+      WebMcpAction action(String name, Map<String, Object?>? outputSchema) {
+        return WebMcpAction(
+          name: name,
+          description: 'Action output schema fixture',
+          fields: decoded ? const <WebMcpInputField>[] : null,
+          onCall: decoded ? (WebMcpToolCall call) => true : null,
+          onInvoke: decoded ? null : (Map<String, Object?> arguments) => true,
+          outputSchema: outputSchema,
+          child: const SizedBox(),
+        );
+      }
+
+      final Widget actions = Column(
+        children: <Widget>[
+          action('action.output', schema),
+          action('action.empty', empty),
+          action('action.omitted', null),
+        ],
+      );
+      schema.clear();
+      empty['type'] = 'number';
+      await tester.pumpWidget(_host(_Screen(child: actions)));
+      final Map<String, Map<String, Object?>?> registered = {
+        for (final WebMcpTool tool in WebMcp.instance.tools)
+          tool.name: tool.outputSchema,
+      };
+      expect(registered, <String, Map<String, Object?>?>{
+        'action.output': <String, Object?>{'type': 'array', 'items': nested},
+        'action.empty': <String, Object?>{},
+        'action.omitted': null,
+      });
+      expect(registered['action.output']!['items'], same(nested));
+      expect(
+        () => registered['action.output']!.clear(),
+        throwsUnsupportedError,
+      );
+    });
+  }
+
   testWidgets('screen mixin registers while mounted and closes on dispose', (
     WidgetTester tester,
   ) async {

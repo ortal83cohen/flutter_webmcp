@@ -3,7 +3,7 @@ id: adr-readme
 title: Architecture decision records
 status: active
 owner: unassigned
-last_verified: 2026-09-10
+last_verified: 2026-12-11
 applies_to: ["**"]
 summary: Why this project is shaped the way it is, one decision per file, never deleted.
 ---
@@ -41,3 +41,4 @@ Every ADR states how compliance is verified and how a violation would be detecte
 | [0002](0002-share-agent-config-between-claude-code-and-cursor.md) | Instructions, skills and subagents live in one shared location read by both tools | accepted |
 | [0003](0003-webmcp-detection-first-registry.md) | The initial WebMCP package uses a singleton registry and detection-only browser boundary | accepted |
 | [0006](0006-empty-unreleased-keeps-automated-sentence.md) | A deploy with no Unreleased bullets still writes the automated patch sentence | accepted |
+| [0007](0007-webmcp-browser-alignment.md) | An output schema opts into native callback values, and the publisher detects browser readiness support | accepted |

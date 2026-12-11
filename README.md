@@ -559,6 +559,41 @@ indicates detection; `conformanceUsable` reflects successful registration;
 agent has completed a workflow. The capability report describes the recorded
 Chrome 152 matrix, not a fresh browser feature test.
 
+Tools are same-origin by default. To share a tool across origins, list the
+consumer's origin in `exposedTo`. The publisher sends this list in the browser
+registration options alongside the lifetime signal. An omitted list and an
+explicit empty list both grant no cross-origin access. An embedder must
+delegate the `tools` permission to the tool iframe (for example,
+`allow="tools"`), and the consumer must name the tool's origin in
+`getTools({fromOrigins: [...]})`. The browser enforces access.
+
+Set `outputSchema` on a manual or decoded `WebMcpTool`, or on a
+`WebMcpAction`, to opt into native JavaScript JSON callback values. Pages carry
+the schema through when wrapping domain tools. The outer map is copied and
+unmodifiable, with shared nested values. An explicit `{}` opts in as well.
+Describe every expected resolved value, including returned receipts and safe
+error objects. The publisher checks JSON safety and limits. Consumers own
+JSON Schema validation. Omitting `outputSchema` keeps the encoded-text
+callback contract.
+
+In direct browser probes on Chrome for Testing 159.0.8154.6 and 160.0.8195.19,
+`executeTool` returned text even for native values. It returned strings
+without JSON quotes, so a string such as `"42"` is indistinguishable from the
+number `42` in the returned text. An empty string became
+`Operation succeeded`. Object and array results came back as JSON text.
+
+On browsers with a callable `waitForToolsUntil`, the publisher announces
+finite readiness promises for the initial nonempty registry snapshot and
+for queued registration and removal. Each promise settles when its captured
+work completes or fails, independently of later mutations and tool execution.
+Flutter must start before the publisher can signal readiness. The browser
+controls its own deadline.
+
+Tool activity uses `toolactivated` and `toolcancel` on `document.modelContext`
+when the browser advertises each event there. Older surfaces can deliver
+either event on `window`. Both events report activity only. Execution
+cancellation uses the separate browser execution signal.
+
 Browser invocation uses bounded JSON input/output (64 KiB, nesting depth 32),
 with at most 128 owned registrations and 32 outstanding executions. Invalid
 wire values and handler failures become safe error responses. Check diagnostic
@@ -594,7 +629,7 @@ skipped and cannot remove the first owner's tool. Closing a scope removes its
 owned tools, is idempotent, and permanently prevents further additions.
 
 `WebMcpAction` registers for its mounted lifetime. Its registered name,
-description, input schema, optional declared field list, title, annotations,
+description, input and output schemas, optional declared field list, title, annotations,
 and origin list remain the values from the initial mount until the action is
 unmounted and mounted again. Set exactly one of `onInvoke` and `onCall`. A
 field list is valid only with `onCall`; pairing it with `onInvoke` throws at
@@ -643,7 +678,7 @@ The implementation targets Flutter web with a minimum of Flutter 3.47.0 and Dart
 publication on those hosts reports the browser unavailable. This is not support
 for automatic pages, browser agents, or multiple Flutter views.
 
-`WebMcpNativePublisher` additively mirrors local tools to same-origin
+`WebMcpNativePublisher` additively mirrors local tools to
 `document.modelContext` without replacing the current transport. Chrome 152
 JavaScript and Wasm page conformance proves registration, discovery, direct
 native invocation, registration-signal cleanup, cancel-before-dispatch, safe
@@ -652,6 +687,14 @@ The repository's [recorded implementation evidence](wiki/work/0008-automatic-pag
 includes JavaScript and Wasm direct native API sequences and a later Wasm
 covered-page navigation fix. These are recorded local conformance results, not
 an independently completed native-agent support gate.
+
+With `--enable-features=WebMCP`, the newer Flutter fixture verified cross-origin
+exposure and cleanup on Chrome 158.0.8127.108, output schema discovery and
+direct object invocation on Chrome for Testing 159.0.8154.6, and original
+browser handles and readiness wiring on 160.0.8195.19. JavaScript builds ran
+on all three versions. The Wasm fixture also ran on 160.0.8195.19. These
+in-page checks measure eventual discovery and direct execution.
+[Browser alignment verification](wiki/work/0020-webmcp-browser-alignment/04-verification.md)
 
 This is still experimental and is not a native-agent support claim. The
 required isolated official Chrome Inspector profile currently lacks Gemini

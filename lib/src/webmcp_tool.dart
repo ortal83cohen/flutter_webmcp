@@ -78,6 +78,7 @@ final class WebMcpTool {
     required this.name,
     required this.description,
     Map<String, Object?> inputSchema = const <String, Object?>{},
+    Map<String, Object?>? outputSchema,
     this.annotations = const WebMcpToolAnnotations(),
     this.title,
     List<String>? exposedTo,
@@ -86,6 +87,9 @@ final class WebMcpTool {
   }) : inputSchema = UnmodifiableMapView<String, Object?>(
          Map<String, Object?>.of(inputSchema),
        ),
+       outputSchema = outputSchema == null
+           ? null
+           : Map<String, Object?>.unmodifiable(outputSchema),
        exposedTo = exposedTo == null
            ? null
            : List<String>.unmodifiable(exposedTo),
@@ -109,6 +113,7 @@ final class WebMcpTool {
     required String description,
     required List<WebMcpInputField> fields,
     Map<String, Object?> inputSchema = const <String, Object?>{},
+    Map<String, Object?>? outputSchema,
     WebMcpToolAnnotations annotations = const WebMcpToolAnnotations(),
     String? title,
     List<String>? exposedTo,
@@ -122,6 +127,7 @@ final class WebMcpTool {
       inputSchema: inputSchema.isEmpty
           ? webMcpSchemaFromFields(fields)
           : inputSchema,
+      outputSchema: outputSchema,
       annotations: annotations,
       title: title,
       exposedTo: exposedTo,
@@ -153,6 +159,12 @@ final class WebMcpTool {
 
   /// The JSON-schema-like input description for the tool.
   final Map<String, Object?> inputSchema;
+
+  /// Optional JSON schema for the browser callback's resolved values.
+  ///
+  /// The outer map is an immutable snapshot. An empty map opts in to native
+  /// JSON values just as a nonempty schema does.
+  final Map<String, Object?>? outputSchema;
 
   /// Optional browser-agent hints that do not replace authorization.
   final WebMcpToolAnnotations annotations;

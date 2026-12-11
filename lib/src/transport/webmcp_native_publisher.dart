@@ -6,6 +6,7 @@ import '../webmcp.dart';
 import '../webmcp_exceptions.dart';
 import '../webmcp_tool.dart';
 import 'native_publisher_boundary.dart';
+import 'native_publisher_readiness.dart';
 import 'webmcp_native_capabilities.dart';
 
 /// Maximum nested collection depth accepted at the browser wire boundary.
@@ -206,10 +207,15 @@ final class WebMcpNativePublisher {
     final _WebMcpNativeRegistryObserver observer =
         _WebMcpNativeRegistryObserver(this);
     _subscription = _registry.addRegistryObserver(observer);
-    for (final WebMcpTool tool in _registry.tools) {
+    final List<WebMcpTool> snapshot = _registry.tools;
+    for (final WebMcpTool tool in snapshot) {
       _enqueuePublish(tool);
     }
-    await _mutationQueue;
+    final Future<void> publication = _mutationQueue;
+    if (snapshot.isNotEmpty) {
+      _announceReadiness(publication);
+    }
+    await publication;
     return status;
   }
 
@@ -277,6 +283,12 @@ final class WebMcpNativePublisher {
 
   void _enqueuePublish(WebMcpTool tool) {
     _mutationQueue = _mutationQueue.then((_) => _publish(tool));
+  }
+
+  void _announceReadiness(Future<void> publication) {
+    if (_boundary case final NativePublisherReadiness readiness) {
+      readiness.waitForToolsUntil(publication);
+    }
   }
 
   Future<void> _publish(WebMcpTool tool) async {
@@ -540,11 +552,13 @@ final class _WebMcpNativeRegistryObserver
   @override
   void onToolRegistered(WebMcpTool tool) {
     _publisher._enqueuePublish(tool);
+    _publisher._announceReadiness(_publisher._mutationQueue);
   }
 
   @override
   void onToolUnregistered(String name) {
     _publisher._enqueueUnpublish(name);
+    _publisher._announceReadiness(_publisher._mutationQueue);
   }
 
   @override
