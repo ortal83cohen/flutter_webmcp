@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.13 - 2026-12-11
+
+- Publish explicit tool origins through browser registration options and
+  support modern and legacy browser tool activity events.
+- Add optional `outputSchema` metadata and native JSON callback values for
+  tools and actions that opt in.
+- Signal readiness for queued native registrations and removals when the
+  browser provides the readiness hook.
+
 ## 0.1.12 - 2026-10-11
 
 - Automated patch release from main.
@@ -76,12 +85,6 @@
 
 ## Unreleased
 
-- Publish explicit tool origins through browser registration options and
-  support modern and legacy browser tool activity events.
-- Add optional `outputSchema` metadata and native JSON callback values for
-  tools and actions that opt in.
-- Signal readiness for queued native registrations and removals when the
-  browser provides the readiness hook.
 
 ## 0.1.1 - 2026-09-10
 
